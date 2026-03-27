@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Publication Compass</title>
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1d1d1f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Pub Compass">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+    :root {
+        --bg:#f5f5f7; --white:#fff; --ink:#1d1d1f; --ink2:#424245;
+        --ink3:#6e6e73; --ink4:#aeaeb2;
+        --blue:#0071e3; --blue-dk:#0062c3; --blue-bg:rgba(0,113,227,.08);
+        --green:#28c760; --amber:#ff9f0a; --red:#ff3b30;
+        --r:18px; --r-sm:10px;
+        --sh:0 2px 20px rgba(0,0,0,.08);
+        --sh-md:0 8px 48px rgba(0,0,0,.14);
+        --bd:rgba(0,0,0,.08);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;font-size:15px;line-height:1.5;min-height:100vh}
+
+    /* ── NAV ──────────────────────────────── */
+    nav{position:sticky;top:0;z-index:200;background:rgba(245,245,247,.88);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--bd);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 22px}
+    .nav-logo{display:flex;align-items:center;gap:8px}
+    .nav-icon{width:26px;height:26px;background:var(--ink);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;font-weight:700;letter-spacing:-.5px;flex-shrink:0}
+    .nav-title{font-size:17px;font-weight:600;letter-spacing:-.3px}
+    .nav-actions{display:flex;align-items:center;gap:6px}
+    .nav-btn{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--blue);background:none;border:none;font-family:inherit;cursor:pointer;padding:5px 10px;border-radius:6px;transition:background .15s;white-space:nowrap}
+    .nav-btn:hover{background:var(--blue-bg)}
+    .key-dot{width:7px;height:7px;border-radius:50%;background:var(--red);transition:background .3s;flex-shrink:0}
+    .key-dot.set{background:var(--green)}
+
+    /* ── BACKDROP / MODAL ─────────────────── */
+    .backdrop{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.4);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+    .backdrop.open{display:flex}
+    .modal{background:var(--white);border-radius:20px;box-shadow:var(--sh-md);width:min(460px,100%);padding:28px;animation:popIn .2s ease}
+    @keyframes popIn{from{opacity:0;transform:scale(.95) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+    .modal h2{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-bottom:6px}
+    .modal-sub{font-size:14px;color:var(--ink3);line-height:1.55;margin-bottom:20px}
+    .modal-sub a{color:var(--blue);text-decoration:none}
+    .modal-row{display:flex;gap:8px;margin-bottom:16px}
+    .modal-footer{display:flex;justify-content:flex-end;gap:8px}
+    .inp{flex:1;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r-sm);color:var(--ink);padding:10px 14px;font-family:inherit;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+    .inp:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.18)}
+    .btn-blue{background:var(--blue);color:#fff;border:none;border-radius:var(--r-sm);padding:10px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,transform .1s}
+    .btn-blue:hover{background:var(--blue-dk)}
+    .btn-blue:active{transform:scale(.98)}
+    .btn-outline{background:none;color:var(--ink3);border:1px solid var(--bd);border-radius:var(--r-sm);padding:9px 16px;font-family:inherit;font-size:14px;cursor:pointer;transition:border-color .2s,color .2s}
+    .btn-outline:hover{border-color:var(--ink3);color:var(--ink)}
+
+    /* ── REWRITE MODAL ────────────────────── */
+    .rw-modal{background:var(--white);border-radius:20px;box-shadow:var(--sh-md);width:min(820px,96vw);max-height:92vh;display:flex;flex-direction:column;animation:popIn .2s ease}
+    .rw-header{padding:22px 28px 16px;border-bottom:1px solid var(--bd);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-shrink:0}
+    .rw-title{font-size:19px;font-weight:700;letter-spacing:-.4px;margin-bottom:2px}
+    .rw-sub{font-size:13px;color:var(--ink3)}
+    .rw-close{background:var(--bg);border:none;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;color:var(--ink3);flex-shrink:0;transition:background .15s}
+    .rw-close:hover{background:var(--bd)}
+    .rw-body{flex:1;overflow-y:auto;padding:22px 28px}
+    .rw-loading{text-align:center;padding:48px 0}
+    .rw-spin{width:40px;height:40px;border:3px solid var(--bg);border-top-color:var(--blue);border-radius:50%;margin:0 auto 14px;animation:spin .9s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .rw-spin-h{font-size:17px;font-weight:600;letter-spacing:-.3px;margin-bottom:4px}
+    .rw-spin-p{font-size:13px;color:var(--ink3)}
+    .rw-text-area{font-family:Georgia,serif;font-size:15px;line-height:1.78;color:var(--ink);white-space:pre-wrap;word-break:break-word;margin-bottom:20px}
+    .rw-changes{background:var(--bg);border-radius:var(--r-sm);padding:16px 18px;margin-bottom:4px}
+    .rw-changes-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
+    .rw-changes-list{list-style:none}
+    .rw-changes-list li{font-size:13px;color:var(--ink2);padding:4px 0 4px 18px;position:relative}
+    .rw-changes-list li::before{content:'→';position:absolute;left:0;color:var(--blue);font-size:11px}
+    .rw-footer{padding:16px 28px;border-top:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+    .rw-wc{font-size:13px;color:var(--ink3)}
+    .btn-copy{display:flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border:none;border-radius:980px;padding:10px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+    .btn-copy:hover{background:var(--ink2)}
+    .btn-copy.copied{background:var(--green);color:#fff}
+
+    /* ── PAGE ─────────────────────────────── */
+    .page{max-width:1140px;margin:0 auto;padding:40px 22px 80px}
+    .hero{text-align:center;padding:48px 0 44px;animation:fade .5s ease both}
+    .hero-eye{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
+    .hero-h{font-size:clamp(34px,5vw,54px);font-weight:700;letter-spacing:-1.5px;line-height:1.07;margin-bottom:14px}
+    .hero-p{font-size:19px;color:var(--ink3);max-width:600px;margin:0 auto;line-height:1.5;font-weight:400}
+    @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+    /* ── TWO-COL ──────────────────────────── */
+    .two-col{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start;animation:fade .5s .1s ease both}
+    .left-col{position:sticky;top:68px;display:flex;flex-direction:column;gap:12px}
+    .right-col{min-width:0}
+
+    /* ── GLASS CARD ───────────────────────── */
+    .g-card{background:var(--white);border-radius:var(--r);box-shadow:var(--sh);padding:24px;margin-bottom:0}
+    .g-label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:14px}
+
+    /* Segmented control */
+    .seg{display:flex;background:var(--bg);border-radius:9px;padding:2px;margin-bottom:18px}
+    .seg-btn{flex:1;text-align:center;padding:7px 8px;font-size:13px;font-weight:500;color:var(--ink3);background:none;border:none;border-radius:7px;cursor:pointer;font-family:inherit;transition:color .15s}
+    .seg-btn.on{background:var(--white);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.12);font-weight:600}
+
+    /* Voice selector */
+    .voice-wrap{margin-top:4px}
+    .voice-seg{display:flex;gap:0;flex-wrap:wrap;gap:5px}
+    .v-btn{font-size:12px;font-weight:500;padding:5px 11px;border-radius:980px;border:1.5px solid var(--bd);background:var(--bg);color:var(--ink3);cursor:pointer;font-family:inherit;transition:all .15s}
+    .v-btn.on{border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:600}
+
+    /* Drop zone */
+    .drop{background:var(--bg);border:2px dashed var(--bd);border-radius:var(--r-sm);padding:32px 20px;text-align:center;cursor:pointer;position:relative;transition:border-color .2s,background .2s}
+    .drop input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+    .drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-bg)}
+    .drop-ico{width:46px;height:46px;background:var(--white);border-radius:11px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;font-size:20px;margin:0 auto 12px;transition:transform .2s}
+    .drop:hover .drop-ico{transform:translateY(-2px)}
+    .drop-h{font-size:15px;font-weight:600;letter-spacing:-.2px;margin-bottom:3px}
+    .drop-p{font-size:13px;color:var(--ink3)}
+    .type-row{display:flex;justify-content:center;gap:6px;margin-top:12px}
+    .type-pill{background:var(--white);border:1px solid var(--bd);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:500;color:var(--ink3)}
+
+    /* File chip */
+    .f-chip{display:none;background:var(--bg);border-radius:var(--r-sm);padding:11px 13px;align-items:center;gap:10px}
+    .f-chip.on{display:flex}
+    .f-ico{font-size:26px;flex-shrink:0;line-height:1}
+    .f-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .f-meta{font-size:12px;color:var(--ink3);margin-top:1px}
+    .f-rm{background:rgba(0,0,0,.08);border:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--ink3);cursor:pointer;font-size:11px;transition:background .15s;flex-shrink:0}
+    .f-rm:hover{background:var(--red);color:#fff}
+
+    .panel{display:none} .panel.on{display:block}
+
+    textarea{width:100%;min-height:190px;max-height:340px;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r-sm);color:var(--ink);font-size:15px;line-height:1.7;resize:vertical;outline:none;padding:12px 14px;font-family:Georgia,serif;caret-color:var(--blue);transition:border-color .2s,box-shadow .2s}
+    textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+    textarea::placeholder{color:var(--ink4)}
+    .ta-ft{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+    .wc{font-size:12px;color:var(--ink4)} .wc b{color:var(--ink3)}
+    .btn-sm{font-size:12px;color:var(--ink3);background:none;border:none;font-family:inherit;cursor:pointer;transition:color .15s;padding:2px}
+    .btn-sm:hover{color:var(--red)}
+
+    /* ── PANEL MODAL (History / Tracker) ─────── */
+    .pm-modal{background:var(--white);border-radius:20px;box-shadow:var(--sh-md);width:min(860px,96vw);max-height:92vh;display:flex;flex-direction:column;animation:popIn .2s ease}
+    .pm-header{padding:20px 26px 16px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
+    .pm-title{font-size:19px;font-weight:700;letter-spacing:-.4px}
+    .pm-body{flex:1;overflow-y:auto;padding:20px 26px}
+    .pm-empty{text-align:center;padding:48px 24px;color:var(--ink3);font-size:15px}
+    .pm-empty-ico{font-size:36px;margin-bottom:12px;opacity:.3}
+    /* History cards */
+    .hist-card{display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border:1px solid var(--bd);border-radius:var(--r-sm);margin-bottom:10px;cursor:pointer;transition:background .15s,border-color .15s}
+    .hist-card:hover{background:var(--bg);border-color:var(--blue)}
+    .hist-date{font-size:11px;color:var(--ink4);white-space:nowrap;margin-top:2px;min-width:80px}
+    .hist-info{flex:1;min-width:0}
+    .hist-type{font-size:14px;font-weight:600;letter-spacing:-.2px;margin-bottom:3px}
+    .hist-preview{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+    .hist-meta{display:flex;gap:8px;flex-wrap:wrap}
+    .hist-tag{font-size:11px;background:var(--bg);border:1px solid var(--bd);border-radius:980px;padding:2px 8px;color:var(--ink3)}
+    .hist-score{font-size:13px;font-weight:600}
+    .hist-score.hi{color:#1a8a44} .hist-score.mid{color:#b35a00} .hist-score.lo{color:#c0221a}
+    .hist-rm{background:none;border:none;font-size:16px;color:var(--ink4);cursor:pointer;padding:4px;margin-left:4px;transition:color .15s;flex-shrink:0}
+    .hist-rm:hover{color:var(--red)}
+    /* Tracker */
+    .tracker-add{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .tracker-add-title{font-size:14px;font-weight:600;color:var(--ink2)}
+    .track-table{width:100%;border-collapse:collapse}
+    .track-table th{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:6px 10px;border-bottom:2px solid var(--bd)}
+    .track-table td{padding:10px;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:top}
+    .track-table tr:last-child td{border-bottom:none}
+    .track-table tr:hover td{background:var(--bg)}
+    .status-sel{border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:12px;font-weight:600;background:var(--bg);cursor:pointer;outline:none}
+    .status-sel.Submitted{color:#0071e3} .status-sel.Under\\ Review{color:#b35a00}
+    .status-sel.Accepted{color:#1a8a44} .status-sel.Rejected{color:#c0221a}
+    .status-sel.Withdrawn{color:var(--ink3)}
+    .track-del{background:none;border:none;font-size:14px;color:var(--ink4);cursor:pointer;padding:2px;transition:color .15s}
+    .track-del:hover{color:var(--red)}
+    .track-notes{border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:12px;width:100%;background:var(--bg);resize:none;outline:none;min-height:36px}
+    .track-notes:focus{border-color:var(--blue)}
+    /* Add-track form */
+    .add-form{background:var(--bg);border-radius:var(--r-sm);padding:16px;margin-bottom:16px;display:none}
+    .add-form.on{display:block}
+    .add-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+    .form-field-wrap label{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
+    .form-field-wrap input,.form-field-wrap select{width:100%;border:1px solid var(--bd);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13px;background:var(--white);color:var(--ink);outline:none}
+    .form-field-wrap input:focus,.form-field-wrap select:focus{border-color:var(--blue)}
+    .form-actions{display:flex;gap:8px;justify-content:flex-end}
+    /* Result modal (Make90 + Pitch Email) */
+    .res-box{background:var(--bg);border-radius:var(--r-sm);padding:16px 18px;margin-bottom:14px}
+    .res-box-t{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+    .res-box-body{font-size:14px;line-height:1.7;color:var(--ink2)}
+    .email-subject{background:var(--ink);color:var(--page,#f5f5f7);border-radius:var(--r-sm);padding:10px 14px;font-size:13px;font-weight:500;margin-bottom:12px}
+    .email-subject span{color:var(--ink4);font-weight:400;margin-right:6px}
+    /* Card action row */
+    .card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .btn-action{flex:1;min-width:120px;display:flex;align-items:center;justify-content:center;gap:5px;background:none;border:1.5px solid var(--bd);border-radius:980px;padding:8px 14px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink2);transition:all .15s;white-space:nowrap}
+    .btn-action:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-bg)}
+    .btn-action.gold:hover{border-color:#b45309;color:#b45309;background:rgba(180,83,9,.08)}
+    .btn-action.green:hover{border-color:#1a8a44;color:#1a8a44;background:rgba(26,138,68,.08)}
+    /* Profile modal */
+    .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+    .pf-wrap label{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
+    .pf-wrap input,.pf-wrap textarea{width:100%;border:1px solid var(--bd);border-radius:var(--r-sm);padding:9px 12px;font-family:inherit;font-size:13px;background:var(--bg);color:var(--ink);outline:none;transition:border-color .2s}
+    .pf-wrap input:focus,.pf-wrap textarea:focus{border-color:var(--blue)}
+    .pf-wrap textarea{min-height:70px;resize:vertical}
+    .pf-wrap.full{grid-column:1/-1}
+
+    /* CTA */
+    .btn-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--blue);color:#fff;border:none;border-radius:980px;padding:14px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,transform .15s,box-shadow .2s,opacity .2s;letter-spacing:-.2px}
+    .btn-cta:hover:not(:disabled){background:var(--blue-dk);box-shadow:0 4px 24px rgba(0,113,227,.4);transform:translateY(-1px)}
+    .btn-cta:active:not(:disabled){transform:scale(.98)}
+    .btn-cta:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+    .cta-txt{display:block} .cta-spin{display:none;align-items:center;gap:6px}
+    .btn-cta.running .cta-txt{display:none} .btn-cta.running .cta-spin{display:flex}
+    @keyframes blink{0%,80%,100%{opacity:.3;transform:scale(.65)}40%{opacity:1;transform:scale(1)}}
+    .dot{width:5px;height:5px;border-radius:50%;background:currentColor;animation:blink 1.2s infinite}
+    .dot:nth-child(2){animation-delay:.18s} .dot:nth-child(3){animation-delay:.36s}
+
+    /* ── EMPTY ────────────────────────────── */
+    .empty{text-align:center;padding:60px 24px}
+    .empty-ico{font-size:50px;margin-bottom:14px;line-height:1;opacity:.18}
+    .empty-h{font-size:21px;font-weight:700;letter-spacing:-.4px;color:var(--ink2);margin-bottom:8px}
+    .empty-p{font-size:15px;color:var(--ink3);max-width:360px;margin:0 auto;line-height:1.5}
+
+    /* ── ANALYZING ────────────────────────── */
+    .analyzing{display:none;text-align:center;padding:56px 24px}
+    .analyzing.on{display:block}
+    .a-ring{position:relative;width:50px;height:50px;margin:0 auto 18px}
+    .a-ring svg{animation:spin .9s linear infinite}
+    .a-h{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-bottom:5px}
+    .a-p{font-size:14px;color:var(--ink3)}
+
+    /* ── ERROR ────────────────────────────── */
+    .err-card{background:var(--white);border-radius:var(--r);border:1px solid rgba(255,59,48,.2);padding:18px 22px;margin-bottom:14px;display:none}
+    .err-card.on{display:block}
+    .err-t{font-size:15px;font-weight:600;color:var(--red);margin-bottom:3px}
+    .err-b{font-size:13px;color:var(--ink3);line-height:1.6}
+    .err-b code{background:var(--bg);padding:2px 6px;border-radius:4px;font-size:12px}
+
+    /* ── SUMMARY STATS ────────────────────── */
+    .sum-row{display:none;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:24px}
+    .sum-row.on{display:grid}
+    .stat{background:var(--white);border-radius:var(--r-sm);box-shadow:var(--sh);padding:16px 18px}
+    .stat-l{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}
+    .stat-v{font-size:16px;font-weight:600;letter-spacing:-.2px}
+    .theme-stat{background:var(--white);border-radius:var(--r-sm);box-shadow:var(--sh);padding:16px 18px;grid-column:1/-1}
+    .themes{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+    .theme-pill{background:var(--blue-bg);color:var(--blue);border-radius:980px;font-size:13px;font-weight:500;padding:3px 11px}
+
+    /* ── RESULTS HDR ──────────────────────── */
+    .res-hdr{display:none;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+    .res-hdr.on{display:flex}
+    .res-title{font-size:22px;font-weight:700;letter-spacing:-.5px}
+    .res-sub{font-size:14px;color:var(--ink3)}
+
+    /* ══════════════════════════════════════
+       PUB CARD
+    ══════════════════════════════════════ */
+    .pub{background:var(--white);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:14px;overflow:hidden;opacity:0;transform:translateY(10px);transition:opacity .4s ease,transform .4s ease,box-shadow .25s}
+    .pub.in{opacity:1;transform:translateY(0)}
+    .pub:hover{box-shadow:var(--sh-md)}
+
+    /* Score + name header */
+    .pub-head{display:flex;align-items:center;gap:16px;padding:20px 22px 16px}
+    .score-ring{width:64px;height:64px;position:relative;flex-shrink:0}
+    .score-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+    .score-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;letter-spacing:-.5px}
+    .score-n.hi{color:#1a8a44} .score-n.mid{color:#b35a00} .score-n.lo{color:#c0221a}
+    .pub-meta{flex:1;min-width:0}
+    .pub-name{font-size:18px;font-weight:700;letter-spacing:-.4px;line-height:1.2;margin-bottom:5px}
+    .pub-top-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .cat-chip{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:980px;padding:3px 9px}
+    .cc-ac{color:#1d4ed8;background:rgba(29,78,216,.09)}
+    .cc-tk{color:#6d28d9;background:rgba(109,40,217,.09)}
+    .cc-pr{color:#b45309;background:rgba(180,83,9,.09)}
+    .cc-ai{color:#065f46;background:rgba(6,95,70,.09)}
+    .cc-si{color:#9d174d;background:rgba(157,23,77,.09)}
+    .cc-me{color:#9a3412;background:rgba(154,52,18,.09)}
+    .cc-ph{color:#1e3a5f;background:rgba(30,58,95,.09)}
+    .fit-badge{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:980px;padding:3px 9px}
+    .fit-badge.hi{color:#1a8a44;background:rgba(40,199,96,.12)}
+    .fit-badge.mid{color:#b35a00;background:rgba(255,159,10,.12)}
+    .fit-badge.lo{color:#c0221a;background:rgba(255,59,48,.12)}
+
+    /* Tabs within card */
+    .pub-tabs{display:flex;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+    .pub-tab{flex:1;padding:9px 12px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);background:none;border:none;cursor:pointer;font-family:inherit;transition:color .15s,background .15s;position:relative}
+    .pub-tab+.pub-tab{border-left:1px solid var(--bd)}
+    .pub-tab.on{color:var(--blue);background:var(--blue-bg)}
+    .pub-tab.on::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--blue)}
+
+    /* Card panels */
+    .pub-panel{display:none;padding:18px 22px} .pub-panel.on{display:block}
+
+    .fit-reason{font-size:14px;color:var(--ink2);line-height:1.68;margin-bottom:16px}
+    .amend-box{background:var(--bg);border-radius:var(--r-sm);padding:13px 15px}
+    .amend-t{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+    .amend-list{list-style:none}
+    .amend-list li{font-size:13px;line-height:1.55;color:var(--ink2);padding:4px 0 4px 17px;position:relative}
+    .amend-list li::before{content:'→';position:absolute;left:0;top:4px;color:var(--blue);font-size:11px}
+    .amend-list li+li{border-top:1px solid var(--bd)}
+    .time-row{display:flex;align-items:center;gap:5px;margin-top:13px;font-size:12px;color:var(--ink3)}
+
+    /* Critical analysis panel */
+    .ca-grid{display:grid;gap:10px}
+    .ca-section{background:var(--bg);border-radius:var(--r-sm);padding:13px 15px}
+    .ca-t{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:9px}
+    .ca-t.green{color:#1a8a44} .ca-t.amber{color:#b35a00} .ca-t.blue{color:var(--blue)}
+    .ca-list{list-style:none}
+    .ca-list li{font-size:13px;line-height:1.55;color:var(--ink2);padding:4px 0 4px 17px;position:relative}
+    .ca-list li+li{border-top:1px solid var(--bd)}
+    .ca-list li.str::before{content:'✓';position:absolute;left:0;top:4px;color:#1a8a44;font-size:11px;font-weight:700}
+    .ca-list li.con::before{content:'!';position:absolute;left:0;top:4px;color:#b35a00;font-size:11px;font-weight:700}
+    .verdict-box{background:var(--ink);border-radius:var(--r-sm);padding:14px 16px;color:#f5f5f7}
+    .verdict-lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink4);margin-bottom:5px}
+    .verdict-txt{font-size:14px;line-height:1.6}
+    .comp-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+    .comp-lbl{font-size:12px;color:var(--ink4)}
+    .comp-badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:980px}
+    .comp-badge.High{background:rgba(255,59,48,.15);color:#ff3b30}
+    .comp-badge.Medium{background:rgba(255,159,10,.15);color:#ff9f0a}
+    .comp-badge.Low{background:rgba(40,199,96,.15);color:#28c760}
+
+    /* Submit panel */
+    .submit-panel{}
+    .submit-link{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:var(--r-sm);padding:13px 16px;text-decoration:none;color:inherit;transition:background .15s;margin-bottom:10px}
+    .submit-link:hover{background:var(--blue-bg)}
+    .submit-link-ico{font-size:22px;flex-shrink:0}
+    .submit-link-info{flex:1}
+    .submit-link-title{font-size:14px;font-weight:600;color:var(--blue);margin-bottom:2px}
+    .submit-link-sub{font-size:12px;color:var(--ink3)}
+    .submit-link-arr{color:var(--ink4);font-size:16px}
+    .submit-note{background:var(--bg);border-radius:var(--r-sm);padding:13px 15px;font-size:13px;color:var(--ink2);line-height:1.6}
+    .submit-note-t{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
+
+    /* Rewrite trigger */
+    .rw-trigger{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:0;background:none;border:1.5px solid var(--blue);border-radius:980px;padding:10px 18px;color:var(--blue);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+    .rw-trigger:hover{background:var(--blue-bg)}
+    .rw-trigger.loading{opacity:.6;pointer-events:none}
+
+    /* ── RESPONSIVE ───────────────────────── */
+    @media(max-width:860px){.two-col{grid-template-columns:1fr}.left-col{position:static}}
+    @media(max-width:560px){.pub-head{flex-wrap:wrap}.pub-tabs{flex-wrap:wrap}.pub-tab{min-width:50%}.hero-h{font-size:32px}.hero-p{font-size:16px}}
+
+    /* ── WORKSHOP MODAL ───────────────────── */
+    .ws-modal{background:var(--white);border-radius:20px;box-shadow:var(--sh-md);width:min(980px,98vw);max-height:96vh;display:flex;flex-direction:column;animation:popIn .2s ease}
+    .ws-header{padding:18px 26px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-shrink:0}
+    .ws-title{font-size:19px;font-weight:700;letter-spacing:-.4px;margin-bottom:2px}
+    .ws-sub{font-size:13px;color:var(--ink3)}
+    .ws-goal-bar{padding:10px 26px;background:rgba(0,113,227,.05);border-bottom:1px solid var(--bd);font-size:13px;color:var(--ink2);flex-shrink:0;display:flex;align-items:baseline;gap:8px}
+    .ws-goal-label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);white-space:nowrap}
+    .ws-body{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
+    .ws-draft-col{display:flex;flex-direction:column;border-right:1px solid var(--bd);padding:16px 20px;min-height:0}
+    .ws-chat-col{display:flex;flex-direction:column;padding:16px 20px;min-height:0}
+    .ws-col-lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px;flex-shrink:0}
+    .ws-textarea{flex:1;resize:none;border:1px solid var(--bd);border-radius:var(--r-sm);padding:12px 14px;font-family:Georgia,serif;font-size:14px;line-height:1.75;color:var(--ink);background:var(--bg);outline:none;transition:border-color .2s;min-height:0}
+    .ws-textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+    .ws-wc{font-size:12px;color:var(--ink4);margin-top:6px;flex-shrink:0}
+    .ws-chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px;min-height:0}
+    .ws-msg{padding:10px 13px;border-radius:12px;font-size:13px;line-height:1.6;max-width:100%}
+    .ws-msg-system{background:var(--blue-bg);color:var(--blue);border-radius:var(--r-sm);font-size:12px}
+    .ws-msg-user{background:var(--ink);color:#fff;border-radius:12px 12px 4px 12px;align-self:flex-end;max-width:85%}
+    .ws-msg-assistant{background:var(--bg);color:var(--ink2);border-radius:12px 12px 12px 4px;border:1px solid var(--bd)}
+    .ws-msg-updated{font-size:11px;color:#1a8a44;font-weight:600;display:flex;align-items:center;gap:4px}
+    .ws-input-area{flex-shrink:0;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+    .ws-inp{width:100%;border:1px solid var(--bd);border-radius:var(--r-sm);padding:10px 13px;font-family:inherit;font-size:13px;color:var(--ink);background:var(--bg);outline:none;resize:none;transition:border-color .2s;line-height:1.5}
+    .ws-inp:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+    .ws-inp-row{display:flex;gap:8px}
+    .ws-send{background:var(--blue);color:#fff;border:none;border-radius:var(--r-sm);padding:9px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s}
+    .ws-send:hover:not(:disabled){background:var(--blue-dk)}
+    .ws-send:disabled{opacity:.4;cursor:not-allowed}
+    .ws-footer{padding:14px 26px;border-top:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+    .ws-status{font-size:13px;color:var(--ink3)}
+    .ws-spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--bd);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-right:6px;vertical-align:middle}
+    .btn-ws-open{display:none;align-items:center;gap:6px;background:none;border:1.5px solid var(--blue);border-radius:980px;padding:9px 16px;font-family:inherit;font-size:13px;font-weight:600;color:var(--blue);cursor:pointer;transition:background .15s;white-space:nowrap}
+    .btn-ws-open:hover{background:var(--blue-bg)}
+    @media(max-width:700px){.ws-body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.ws-draft-col{border-right:none;border-bottom:1px solid var(--bd)}.ws-modal{max-height:99vh;border-radius:14px}}
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="nav-logo">
+        <div class="nav-icon">P</div>
+        <span class="nav-title">Publication Compass</span>
+    </div>
+    <div class="nav-actions">
+        <button class="nav-btn" id="histBtn">📋 History</button>
+        <button class="nav-btn" id="trackBtn">📌 Tracker</button>
+        <button class="nav-btn" id="profileBtn">👤 Profile</button>
+        <button class="nav-btn" id="keyBtn"><span class="key-dot" id="keyDot"></span>API Key</button>
+        <button class="nav-btn" id="installBtn" style="display:none;background:var(--blue);color:#fff;border-radius:980px;padding:6px 14px;font-weight:600">⬇ Install App</button>
+    </div>
+</nav>
+
+<!-- API Key Modal -->
+<div class="backdrop" id="keyBackdrop">
+    <div class="modal">
+        <h2>Anthropic API Key</h2>
+        <div class="modal-sub">Stored only in this browser — sent directly to Anthropic, never to any third party. Get yours at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></div>
+        <div class="modal-row">
+            <input class="inp" type="password" id="keyInput" placeholder="sk-ant-api03-…" autocomplete="off">
+            <button class="btn-blue" id="saveKey">Save</button>
+        </div>
+        <div class="modal-footer"><button class="btn-outline" id="closeKeyModal">Cancel</button></div>
+    </div>
+</div>
+
+<!-- Profile Modal -->
+<div class="backdrop" id="profileBackdrop">
+    <div class="modal" style="width:min(520px,96vw)">
+        <h2>Your Profile</h2>
+        <div class="modal-sub">Used to personalise pitch emails. Saved locally in your browser.</div>
+        <div class="profile-grid">
+            <div class="pf-wrap"><label>Full Name</label><input id="pfName" placeholder="e.g. Tamsin Deasey-Weinstein"></div>
+            <div class="pf-wrap"><label>Title / Role</label><input id="pfTitle" placeholder="e.g. AI and Intelligence Lead"></div>
+            <div class="pf-wrap"><label>Organisation</label><input id="pfOrg" placeholder="e.g. Cayman Islands Government"></div>
+            <div class="pf-wrap"><label>Email (optional)</label><input id="pfEmail" type="email" placeholder="for the editor to reply to"></div>
+            <div class="pf-wrap full"><label>Key Credentials</label><textarea id="pfCreds" placeholder="e.g. IAPP AIGP | MIT AI & Machine Learning | Oxford Saïd Executive Diploma in AI for Business"></textarea></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-outline" id="closeProfile">Cancel</button>
+            <button class="btn-blue" id="saveProfile">Save Profile</button>
+        </div>
+    </div>
+</div>
+
+<!-- Shared Result Modal (Make90 + Pitch Email) -->
+<div class="backdrop" id="resBackdrop">
+    <div class="rw-modal">
+        <div class="rw-header">
+            <div><div class="rw-title" id="resTitle"></div><div class="rw-sub" id="resSub2"></div></div>
+            <button class="rw-close" id="resClose">✕</button>
+        </div>
+        <div class="rw-body" id="resBody"></div>
+        <div class="rw-footer">
+            <span class="rw-wc" id="resFootNote"></span>
+            <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn-ws-open" id="wsFromResBtn">✏ Work with Claude →</button>
+                <button class="btn-copy" id="resCopyBtn" style="display:none">Copy to Clipboard</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Workshop Modal -->
+<div class="backdrop" id="wsBackdrop">
+    <div class="ws-modal">
+        <div class="ws-header">
+            <div>
+                <div class="ws-title" id="wsTitle">Workshop</div>
+                <div class="ws-sub" id="wsSub"></div>
+            </div>
+            <button class="rw-close" id="wsClose">✕</button>
+        </div>
+        <div class="ws-goal-bar">
+            <span class="ws-goal-label">Goal</span>
+            <span id="wsGoalText"></span>
+        </div>
+        <div class="ws-body">
+            <div class="ws-draft-col">
+                <div class="ws-col-lbl">Working Draft</div>
+                <textarea class="ws-textarea" id="wsDraft" spellcheck="true"></textarea>
+                <div class="ws-wc" id="wsWc"></div>
+            </div>
+            <div class="ws-chat-col">
+                <div class="ws-col-lbl">Chat with Claude</div>
+                <div class="ws-chat" id="wsChat"></div>
+                <div class="ws-input-area">
+                    <textarea class="ws-inp" id="wsInput" rows="2" placeholder="e.g. Apply that change now… or Try a stronger opening paragraph…"></textarea>
+                    <div class="ws-inp-row">
+                        <button class="btn-outline" id="wsRescore" style="font-size:12px;padding:7px 14px">↺ Re-score fit</button>
+                        <button class="ws-send" id="wsSend" style="flex:1">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="ws-footer">
+            <span class="ws-status" id="wsStatus"></span>
+            <button class="btn-copy" id="wsCopyBtn">Copy Draft</button>
+        </div>
+    </div>
+</div>
+
+<!-- History Modal -->
+<div class="backdrop" id="histBackdrop">
+    <div class="pm-modal">
+        <div class="pm-header">
+            <div class="pm-title">Writing History</div>
+            <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn-outline" id="clearHistBtn" style="font-size:12px;padding:6px 12px">Clear All</button>
+                <button class="rw-close" id="histClose">✕</button>
+            </div>
+        </div>
+        <div class="pm-body" id="histBody"></div>
+    </div>
+</div>
+
+<!-- Tracker Modal -->
+<div class="backdrop" id="trackBackdrop">
+    <div class="pm-modal">
+        <div class="pm-header">
+            <div class="pm-title">Submission Tracker</div>
+            <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn-blue" id="addTrackBtn" style="font-size:13px;padding:7px 14px">+ Add Entry</button>
+                <button class="rw-close" id="trackClose">✕</button>
+            </div>
+        </div>
+        <div class="pm-body" id="trackBody"></div>
+    </div>
+</div>
+
+<!-- Rewrite Modal -->
+<div class="backdrop" id="rwBackdrop">
+    <div class="rw-modal">
+        <div class="rw-header">
+            <div>
+                <div class="rw-title" id="rwTitle">Rewriting…</div>
+                <div class="rw-sub" id="rwSub"></div>
+            </div>
+            <button class="rw-close" id="rwClose">✕</button>
+        </div>
+        <div class="rw-body" id="rwBody">
+            <div class="rw-loading" id="rwLoading">
+                <div class="rw-spin"></div>
+                <div class="rw-spin-h">Rewriting your piece…</div>
+                <div class="rw-spin-p">Adapting tone and structure for this venue</div>
+            </div>
+        </div>
+        <div class="rw-footer">
+            <span class="rw-wc" id="rwWc"></span>
+            <button class="btn-copy" id="copyBtn" style="display:none">Copy to Clipboard</button>
+        </div>
+    </div>
+</div>
+
+<div class="page">
+    <!-- Hero -->
+    <div class="hero">
+        <div class="hero-eye">Writing Placement Intelligence</div>
+        <div class="hero-h">Where should<br>this be published?</div>
+        <div class="hero-p">Upload your writing. Get matched to the right venues, a full publishability critique, and a rewrite — ready to submit.</div>
+    </div>
+
+    <div class="two-col">
+        <!-- LEFT -->
+        <div class="left-col">
+            <div class="g-card">
+                <div class="g-label">Your writing</div>
+                <div class="seg">
+                    <button class="seg-btn on" data-tab="upload">Upload File</button>
+                    <button class="seg-btn"    data-tab="paste">Paste Text</button>
+                </div>
+
+                <!-- Upload -->
+                <div class="panel on" id="panel-upload">
+                    <div class="drop" id="dropZone">
+                        <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt">
+                        <div class="drop-ico">📄</div>
+                        <div class="drop-h">Drop your file here</div>
+                        <div class="drop-p">or click to browse</div>
+                        <div class="type-row">
+                            <span class="type-pill">PDF</span>
+                            <span class="type-pill">Word</span>
+                            <span class="type-pill">TXT</span>
+                        </div>
+                    </div>
+                    <div class="f-chip" id="fChip">
+                        <div class="f-ico" id="fIco">📄</div>
+                        <div style="flex:1;min-width:0">
+                            <div class="f-name" id="fName">—</div>
+                            <div class="f-meta" id="fMeta">—</div>
+                        </div>
+                        <button class="f-rm" id="fRm">✕</button>
+                    </div>
+                </div>
+
+                <!-- Paste -->
+                <div class="panel" id="panel-paste">
+                    <textarea id="textInput" placeholder="Paste your article, policy brief, academic paper, op-ed, or LinkedIn post…"></textarea>
+                    <div class="ta-ft">
+                        <span class="wc">Words: <b id="wcNum">0</b></span>
+                        <button class="btn-sm" id="clrBtn">Clear</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice selector -->
+            <div class="g-card" style="padding:18px 22px">
+                <div class="g-label" style="margin-bottom:10px">Your writing voice</div>
+                <div class="voice-seg" id="voiceSeg">
+                    <button class="v-btn on" data-voice="Policy Professional">Policy Professional</button>
+                    <button class="v-btn" data-voice="Academic">Academic</button>
+                    <button class="v-btn" data-voice="Journalistic / Op-Ed">Journalistic</button>
+                    <button class="v-btn" data-voice="LinkedIn / Conversational">LinkedIn</button>
+                </div>
+            </div>
+
+            <button class="btn-cta" id="goBtn" disabled>
+                <span class="cta-txt">Find Publication Matches</span>
+                <span class="cta-spin"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+            </button>
+        </div>
+
+        <!-- RIGHT -->
+        <div class="right-col">
+            <div class="empty" id="emptyEl">
+                <div class="empty-ico">🧭</div>
+                <div class="empty-h">Ready when you are</div>
+                <div class="empty-p">Upload or paste your writing, select your voice, then find your matches.</div>
+            </div>
+
+            <div class="analyzing" id="spinEl">
+                <div class="a-ring">
+                    <svg width="50" height="50" viewBox="0 0 50 50">
+                        <circle cx="25" cy="25" r="20" fill="none" stroke="#f5f5f7" stroke-width="3"/>
+                        <circle cx="25" cy="25" r="20" fill="none" stroke="#0071e3" stroke-width="3" stroke-dasharray="28 96" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="a-h">Analysing your writing…</div>
+                <div class="a-p">Matching against 30+ venues · Building critical analysis</div>
+            </div>
+
+            <div class="err-card" id="errEl">
+                <div class="err-t">Something went wrong</div>
+                <div class="err-b" id="errBody"></div>
+            </div>
+
+            <div class="sum-row" id="sumRow">
+                <div class="stat"><div class="stat-l">Type</div><div class="stat-v" id="sType">—</div></div>
+                <div class="stat"><div class="stat-l">Tone</div><div class="stat-v" id="sTone">—</div></div>
+                <div class="stat"><div class="stat-l">Words</div><div class="stat-v" id="sWc">—</div></div>
+                <div class="stat"><div class="stat-l">Audience</div><div class="stat-v" id="sAud">—</div></div>
+                <div class="theme-stat"><div class="stat-l">Themes</div><div class="themes" id="themeWrap"></div></div>
+            </div>
+
+            <div class="res-hdr" id="resHdr">
+                <div class="res-title">Recommended Venues</div>
+                <div class="res-sub" id="resSub"></div>
+            </div>
+
+            <div id="cardsEl"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── PDF.js ─────────────────────────────────────────
+if (typeof pdfjsLib !== 'undefined')
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── Submission URL database ────────────────────────
+const SUBMIT_DB = {
+    'AI & Society':           { url:'https://link.springer.com/journal/146/submission-guidelines',  note:'Submit via Springer submission portal. Double-blind peer review. Typically 6,000–9,000 words.' },
+    'Global Policy':          { url:'https://onlinelibrary.wiley.com/journal/17585899',              note:'Submit via Wiley Online Library. Welcomes policy-relevant research and shorter commentary pieces.' },
+    'Policy Sciences':        { url:'https://link.springer.com/journal/11077/submission-guidelines', note:'Submit via Springer. Interdisciplinary policy analysis. 6,000–8,000 words.' },
+    'Journal of Information Technology & Politics': { url:'https://www.tandfonline.com/action/authorSubmission?journalCode=witp20', note:'Submit via Taylor & Francis portal. Blind peer review.' },
+    'Information Polity':     { url:'https://www.iospress.com/catalog/journals/information-polity',   note:'Submit via IOS Press. E-government and digital public sector focus.' },
+    'Ethics and Information Technology': { url:'https://link.springer.com/journal/10676/submission-guidelines', note:'Submit via Springer. Technology ethics. 6,000–8,000 words.' },
+    'AI & Ethics':            { url:'https://link.springer.com/journal/43681/submission-guidelines', note:'Submit via Springer. Applied AI ethics. Open access available.' },
+    'Transforming Government': { url:'https://www.emerald.com/insight/publication/doi/10.1108/TG/author-guidelines', note:'Submit via Emerald Insight. Public sector digital transformation.' },
+    'Futures':                { url:'https://www.sciencedirect.com/journal/futures/submit',           note:'Submit via Elsevier. Foresight, scenarios, and long-range planning.' },
+    'Brookings Institution':  { url:'https://www.brookings.edu/research/',                           note:'Primarily commissioned research. Contact the relevant program director by email first. Brookings does not accept unsolicited full papers.' },
+    'RAND Corporation':       { url:'https://www.rand.org/about/contact.html',                       note:'Primarily commissioned. Explore RAND Ventures for self-initiated projects. Contact via website.' },
+    'Tony Blair Institute for Global Change': { url:'https://institute.global/work-with-us',         note:'Submit a pitch or expression of interest via their website. Expert contributor programme available.' },
+    'ODI':                    { url:'https://odi.org/en/working-at-odi/',                            note:'Primarily commissioned. Reach out to the relevant research programme team directly.' },
+    'CGD – Center for Global Development': { url:'https://www.cgdev.org/work-with-us',              note:'Primarily commissioned. Contact via their expert engagement pathway.' },
+    'Commonwealth Secretariat': { url:'https://production.thecommonwealth.org/contact',             note:'Contact the relevant policy division directly. Small states and governance focus.' },
+    'UNDP policy papers':     { url:'https://www.undp.org/partnerships',                             note:'Contact relevant UNDP country office or regional hub. Tie to SDG frameworks.' },
+    'Chatham House':          { url:'https://www.chathamhouse.org/about-us/contact',                 note:'Primarily commissioned. Contact the relevant programme director. International affairs focus.' },
+    'NESTA':                  { url:'https://www.nesta.org.uk/contact/',                             note:'Contact via website. UK-focused innovation policy. Welcomes external research partnerships.' },
+    'Harvard Business Review': { url:'https://hbr.org/submitting-an-article',                       note:'Direct online submission portal. Must have clear managerial implications. Very competitive — original research or unusual experience required.' },
+    'MIT Sloan Management Review': { url:'https://sloanreview.mit.edu/article-submission/',          note:'Online submission. Research-based insights for practicing managers. 3,000–5,000 words.' },
+    'World Economic Forum Agenda': { url:'https://www.weforum.org/agenda/write-for-us',             note:'Submit via contributor portal. Must tie clearly to WEF themes. 700–900 words.' },
+    'OECD Observer':          { url:'https://oecdobserver.org/contact/',                             note:'Contact the editorial team directly. Policy-relevant commentary on OECD member-state issues.' },
+    'Foreign Affairs':        { url:'https://www.foreignaffairs.com/submission-guidelines',          note:'Online submission portal. Essays 3,000–5,000 words. Reviews and responses also accepted. Extremely competitive.' },
+    'AI Now Institute':       { url:'https://ainowinstitute.org/',                                   note:'Primarily commissioned. Contact via website for collaboration opportunities.' },
+    'Partnership on AI':      { url:'https://partnershiponai.org/contact/',                          note:'Contact via website. Multi-stakeholder AI governance focus.' },
+    'Future of Life Institute': { url:'https://futureoflife.org/contact/',                          note:'Contact editorial team. AI safety and existential risk focus. Fellowship opportunities available.' },
+    'Ada Lovelace Institute': { url:'https://www.adalovelaceinstitute.org/about/contact/',           note:'Primarily UK-commissioned. Contact via website. Algorithmic accountability and data rights.' },
+    'Centre for the Governance of AI': { url:'https://www.governance.ai/contact',                   note:'Primarily commissioned. Contact for fellowship and collaboration opportunities.' },
+    'Noema':                  { url:'https://www.noemamag.com/submissions/',                         note:'Submit full essays 3,000–6,000 words. Philosophy, technology, and society intersection. High editorial bar but genuinely open to external contributions.' },
+    'Caribbean Policy Research Institute (CaPRI)': { url:'https://www.capricaribbean.org/',         note:'Contact team directly. Caribbean-specific policy research. Regional focus essential.' },
+    'The Round Table':        { url:'https://www.tandfonline.com/journals/ctrt20/submission-guidelines', note:'Submit via Taylor & Francis portal. Commonwealth and small states policy.' },
+    'The Guardian':           { url:'https://www.theguardian.com/info/2015/oct/28/writers-and-artists-information', note:'Email pitch to comment@theguardian.com. Op-eds 600–900 words. Must be timely and topical.' },
+    'Wired':                  { url:'https://www.wired.com/about/contributors/',                     note:'Pitch to relevant section editor. Strong emphasis on narrative story angle. 1,000–2,500 words.' },
+    'Politico':               { url:'https://www.politico.com/about/text/submission-guidelines',     note:'Op-Ed submissions via their portal. 500–750 words. Must be timely and policy-specific.' },
+    'TechPolicy Press':       { url:'https://techpolicy.press/contribute/',                          note:'Open to pitches and full submissions. 800–2,000 words. US policy-adjacent but global perspective welcome.' },
+    'Rest of World':          { url:'https://restofworld.org/pitch/',                                note:'Pitch via their online form. Technology impact outside the Western mainstream. Story-driven approach required.' },
+    'Times Higher Education': { url:'https://www.timeshighereducation.com/opinion',                  note:'Email the opinion editor. Academic commentary. 700–1,200 words. Must have genuine academic angle.' },
+};
+
+function lookupSubmit(pubName) {
+    const name = pubName.toLowerCase();
+    for (const [key, val] of Object.entries(SUBMIT_DB)) {
+        if (name.includes(key.toLowerCase()) || key.toLowerCase().includes(name.split(' ')[0].toLowerCase()))
+            return val;
+    }
+    return null;
+}
+
+// ── State ──────────────────────────────────────────
+const LS = 'pubcompass_apikey';
+let extracted = '', activeTab = 'upload', activeVoice = 'Policy Professional';
+let originalText = '';
+const $ = id => document.getElementById(id);
+
+// ── Key modal ──────────────────────────────────────
+function showKeyToast() { showToast('✓ API key loaded'); }
+
+function loadKey() {
+    // Migrate from any previous key name
+    const OLD_KEYS = ['pubcompass_key_v2','pubcompass_key_v3','pubcompass_v4','pubcompass_v5'];
+    for (const old of OLD_KEYS) {
+        const found = localStorage.getItem(old);
+        if (found) {
+            localStorage.setItem(LS, found);
+            sessionStorage.setItem(LS, found);
+            OLD_KEYS.forEach(k => localStorage.removeItem(k));
+            break;
+        }
+    }
+    const k = localStorage.getItem(LS) || sessionStorage.getItem(LS);
+    if (k) {
+        $('keyInput').value = k;
+        $('keyDot').classList.add('set');
+        showKeyToast();
+    }
+}
+$('keyBtn').addEventListener('click', () => $('keyBackdrop').classList.add('open'));
+$('closeKeyModal').addEventListener('click', () => $('keyBackdrop').classList.remove('open'));
+$('keyBackdrop').addEventListener('click', e => { if (e.target === $('keyBackdrop')) $('keyBackdrop').classList.remove('open'); });
+$('saveKey').addEventListener('click', () => {
+    const k = $('keyInput').value.trim(); if (!k) return;
+    localStorage.setItem(LS, k);
+    sessionStorage.setItem(LS, k);
+    $('keyDot').classList.add('set');
+    $('keyBackdrop').classList.remove('open');
+});
+
+// ── Rewrite modal ──────────────────────────────────
+$('rwClose').addEventListener('click', () => $('rwBackdrop').classList.remove('open'));
+$('rwBackdrop').addEventListener('click', e => { if (e.target === $('rwBackdrop')) $('rwBackdrop').classList.remove('open'); });
+
+let rewrittenText = '';
+$('copyBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(rewrittenText).then(() => {
+        $('copyBtn').textContent = '✓ Copied!';
+        $('copyBtn').classList.add('copied');
+        setTimeout(() => {
+            $('copyBtn').textContent = 'Copy to Clipboard';
+            $('copyBtn').classList.remove('copied');
+        }, 2000);
+    });
+});
+
+// ── Tabs ───────────────────────────────────────────
+document.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on'); activeTab = btn.dataset.tab;
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+        $(`panel-${activeTab}`).classList.add('on');
+        refresh();
+    });
+});
+
+// ── Voice ──────────────────────────────────────────
+document.querySelectorAll('.v-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.v-btn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on'); activeVoice = btn.dataset.voice;
+    });
+});
+
+// ── Word count ─────────────────────────────────────
+$('textInput').addEventListener('input', () => {
+    const t = $('textInput').value.trim();
+    $('wcNum').textContent = t ? t.split(/\s+/).length.toLocaleString() : '0';
+    refresh();
+});
+$('clrBtn').addEventListener('click', () => { $('textInput').value = ''; $('wcNum').textContent = '0'; refresh(); });
+
+function refresh() {
+    const ok = activeTab === 'upload' ? extracted.length > 80 : $('textInput').value.trim().length > 80;
+    $('goBtn').disabled = !ok;
+}
+
+// ── File handling ──────────────────────────────────
+function fileIcon(name) {
+    const e = name.split('.').pop().toLowerCase();
+    return e === 'pdf' ? '📕' : (e === 'docx' || e === 'doc') ? '📘' : '📄';
+}
+async function handleFile(file) {
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    $('fIco').textContent = fileIcon(file.name);
+    $('fName').textContent = file.name;
+    $('fMeta').textContent = 'Extracting…'; $('fMeta').style.color = '';
+    $('fChip').classList.add('on'); $('dropZone').style.display = 'none';
+    extracted = '';
+    try {
+        if (ext === 'pdf') extracted = await extractPdf(file);
+        else if (ext === 'docx' || ext === 'doc') extracted = await extractDocx(file);
+        else extracted = await readAsText(file);
+        $('fMeta').textContent = `${extracted.trim().split(/\s+/).length.toLocaleString()} words extracted`;
+    } catch {
+        $('fMeta').textContent = 'Could not read — try PDF or DOCX.';
+        $('fMeta').style.color = 'var(--red)'; extracted = '';
+    }
+    refresh();
+}
+async function extractPdf(file) {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let txt = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const c = await page.getTextContent();
+        txt += c.items.map(x => x.str).join(' ') + '\n\n';
+    }
+    return txt;
+}
+async function extractDocx(file) {
+    const buf = await file.arrayBuffer();
+    return (await mammoth.extractRawText({ arrayBuffer: buf })).value;
+}
+function readAsText(file) {
+    return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = e => res(e.target.result); fr.onerror = rej; fr.readAsText(file); });
+}
+['dragenter','dragover'].forEach(ev => $('dropZone').addEventListener(ev, e => { e.preventDefault(); $('dropZone').classList.add('over'); }));
+['dragleave','drop'].forEach(ev => $('dropZone').addEventListener(ev, e => { e.preventDefault(); $('dropZone').classList.remove('over'); }));
+$('dropZone').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+$('fileInput').addEventListener('change', () => { if ($('fileInput').files[0]) handleFile($('fileInput').files[0]); });
+$('fRm').addEventListener('click', () => {
+    extracted = ''; $('fileInput').value = '';
+    $('fChip').classList.remove('on'); $('dropZone').style.display = '';
+    $('fMeta').style.color = ''; refresh();
+});
+
+// ── Main analysis prompt ───────────────────────────
+const SYSTEM = `You are a world-class academic and policy publication strategist with deep expertise in AI governance, digital policy, international development, philosophy of technology, and small island developing states (SIDS).
+
+Return ONLY valid JSON — no markdown, no explanation. Use this exact structure:
+
+{
+  "writingType": "e.g. Policy brief | Academic article | Op-ed | LinkedIn post | White paper",
+  "tone": "e.g. Academic-formal | Accessible-professional | Advocacy-driven | Conversational",
+  "complexity": "e.g. General audience | Policy-specialist | Academic-specialist",
+  "estimatedWordCount": 1200,
+  "themes": ["theme1","theme2","theme3","theme4"],
+  "recommendations": [
+    {
+      "name": "Publication name",
+      "category": "Academic Journal | Think Tank | Professional/Business | AI Governance | SIDS/Caribbean | Media/Op-Ed | Philosophy / Ideas",
+      "fitScore": 82,
+      "careerImpact": 8,
+      "careerReason": "1-2 sentences on why this venue specifically advances the author's career — e.g. credibility with decision-makers, visibility in AI governance circles, academic citations, speaking invitations.",
+      "fitReason": "2–3 sentences specific to this piece and this venue.",
+      "amendments": ["Specific change 1","Specific change 2","Specific change 3","Specific change 4"],
+      "estimatedTimeToAdapt": "e.g. 2–3 hours | 1–2 days | 3–5 days | 1 week",
+      "openCall": "Any known open call for submissions, special issue CFP, or editorial theme that this piece could target — cite the theme and rough deadline if known. Empty string if none known.",
+      "criticalAnalysis": {
+        "strengths": ["What specifically makes this piece suitable — be concrete","Second strength"],
+        "concerns": ["What will likely cause rejection or require major work","Second concern"],
+        "verdict": "A frank, honest 2-sentence assessment of the realistic chance of publication and the single most important thing the author must do.",
+        "competitiveness": "High | Medium | Low"
+      }
+    }
+  ]
+}
+
+FIT SCORE: 85–100 = strong fit; 65–84 = good fit with adaptation; 45–64 = viable with significant rework; below 45 = stretch.
+careerImpact: 1–10 score for how much this publication specifically advances this author's career in AI policy/governance (10 = career-defining, highly cited, opens major doors; 1 = minimal career benefit).
+competitiveness: High = very hard to get in (e.g. Foreign Affairs, HBR); Medium = selective; Low = more accessible.
+
+VENUES:
+ACADEMIC JOURNALS: AI & Society (Springer), Global Policy (Wiley), Policy Sciences (Springer), Journal of Information Technology & Politics, Information Polity, Ethics and Information Technology (Springer), AI & Ethics (Springer), Transforming Government (Emerald), Futures (Elsevier)
+THINK TANKS: Brookings Institution, RAND Corporation, Tony Blair Institute for Global Change, ODI, CGD, Commonwealth Secretariat, UNDP policy papers, UN DESA working papers, Chatham House, NESTA
+PROFESSIONAL: Harvard Business Review (HBR), MIT Sloan Management Review, World Economic Forum Agenda, OECD Observer, Foreign Affairs
+AI GOVERNANCE: AI Now Institute, Partnership on AI, Future of Life Institute, Ada Lovelace Institute, Centre for the Governance of AI (GovAI)
+PHILOSOPHY / IDEAS: Noema (Berggruen Institute — long-form essays, technology meets philosophy, thoughtful general readership)
+SIDS/CARIBBEAN: Caribbean Policy Research Institute (CaPRI), Small States Forum / World Bank, Commonwealth Innovation Hub, ECLAC, The Round Table: Commonwealth Journal of International Affairs
+MEDIA/OP-ED: The Guardian, Wired, Politico, TechPolicy Press, Rest of World, Times Higher Education
+
+Return 9 recommendations sorted by fitScore descending. Be honest and specific — amendments and critique must be concrete.`;
+
+// ── Rewrite prompt ─────────────────────────────────
+function rewriteSystem(voice, pubName, pubCategory, amendments) {
+    return `You are a professional editor adapting a piece of writing for a specific publication while preserving the author's distinctive voice.
+
+AUTHOR VOICE: ${voice}
+TARGET PUBLICATION: ${pubName} (${pubCategory})
+REQUIRED AMENDMENTS: ${amendments.join('; ')}
+
+STYLE RULES (non-negotiable):
+- Never use em dashes (—). Use commas, colons, or restructure the sentence instead.
+- Write in a warm, human, direct voice — never corporate or AI-sounding.
+- Avoid hedging phrases like "it is worth noting that", "it should be said", "in terms of".
+- Vary sentence length. Short sentences land ideas. Longer ones build the argument.
+- No bullet point overload — use prose where possible.
+
+Rewrite the full piece so it is ready to submit to ${pubName}. Keep the author's core arguments, insights, and distinctive voice — do not change what they are saying, only how it is packaged for this venue. Honour the amendments required.
+
+Return ONLY valid JSON:
+{
+  "rewrittenPiece": "The complete rewritten text, preserving paragraphs with \\n\\n between them",
+  "wordCount": 1450,
+  "keyChanges": ["Specific change made 1","Specific change made 2","Specific change made 3","Specific change made 4","Specific change made 5"]
+}`;
+}
+
+// ── Main API call ──────────────────────────────────
+async function callClaude(system, userMsg) {
+    const key = localStorage.getItem(LS) || sessionStorage.getItem(LS);
+    if (!key) throw new Error('NO_KEY');
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'content-type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 6000, system, messages: [{ role: 'user', content: userMsg }] })
+    });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e?.error?.message || `HTTP ${r.status}`); }
+    const data = await r.json();
+    const raw = data.content?.[0]?.text || '';
+    const json = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    try { return JSON.parse(json); } catch { throw new Error('Could not parse response. Please try again.'); }
+}
+
+// ── Analyse ────────────────────────────────────────
+$('goBtn').addEventListener('click', async () => {
+    const key = localStorage.getItem(LS);
+    if (!key) { $('keyBackdrop').classList.add('open'); return; }
+    originalText = activeTab === 'upload' ? extracted : $('textInput').value.trim();
+    if (originalText.length < 80) return;
+
+    $('goBtn').classList.add('running'); $('goBtn').disabled = true;
+    clearResults(); $('emptyEl').style.display = 'none';
+    $('spinEl').classList.add('on'); $('errEl').classList.remove('on');
+
+    try {
+        const parsed = await callClaude(SYSTEM, `Analyse this writing (author voice: ${activeVoice}) and return JSON:\n\n${originalText.slice(0, 25000)}`);
+        $('spinEl').classList.remove('on');
+        render(parsed);
+    } catch (err) {
+        $('spinEl').classList.remove('on');
+        let msg = err.message || 'Unknown error';
+        if (err.message === 'NO_KEY') { $('keyBackdrop').classList.add('open'); return; }
+        if (/failed to fetch|networkerror|load failed/i.test(msg))
+            msg = `Network error. If opened via <code>file://</code>, run: <code>python3 -m http.server 8000</code> then open <code>http://localhost:8000/publication-compass.html</code>`;
+        $('errBody').innerHTML = msg; $('errEl').classList.add('on');
+        $('emptyEl').style.display = '';
+    } finally {
+        $('goBtn').classList.remove('running'); $('goBtn').disabled = false;
+    }
+});
+
+// ── Render results ─────────────────────────────────
+function render(data) {
+    saveToHistory(data, originalText);
+    $('sType').textContent = data.writingType || '—';
+    $('sTone').textContent = data.tone || '—';
+    $('sWc').textContent   = data.estimatedWordCount ? data.estimatedWordCount.toLocaleString() + ' words' : '—';
+    $('sAud').textContent  = data.complexity || '—';
+    const tw = $('themeWrap'); tw.innerHTML = '';
+    (data.themes || []).forEach(t => { const p = document.createElement('span'); p.className = 'theme-pill'; p.textContent = t; tw.appendChild(p); });
+    $('sumRow').classList.add('on');
+    const recs = data.recommendations || [];
+    $('resSub').textContent = `${recs.length} venue${recs.length !== 1 ? 's' : ''} identified`;
+    $('resHdr').classList.add('on');
+    const els = recs.map(pub => { const el = buildCard(pub); $('cardsEl').appendChild(el); return el; });
+    requestAnimationFrame(() => {
+        els.forEach((el, i) => setTimeout(() => {
+            el.classList.add('in');
+            const arc = el.querySelector('.score-arc');
+            if (arc) setTimeout(() => arc.setAttribute('stroke-dasharray', arc.dataset.dash), 80);
+        }, i * 80));
+    });
+}
+
+// ── Build card ─────────────────────────────────────
+function buildCard(pub) {
+    const s = pub.fitScore || 0;
+    const tier = s >= 75 ? 'hi' : s >= 55 ? 'mid' : 'lo';
+    const arcColor = { hi: '#28c760', mid: '#ff9f0a', lo: '#ff3b30' }[tier];
+    const r = 28, circ = 2 * Math.PI * r;
+    const dash = `${(s / 100) * circ} ${circ}`;
+    const fitLabel = { hi: 'Strong Fit', mid: 'Good Fit', lo: 'Stretch' }[tier];
+    const catCls = { 'Academic Journal':'cc-ac','Think Tank':'cc-tk','Professional/Business':'cc-pr','AI Governance':'cc-ai','SIDS/Caribbean':'cc-si','Media/Op-Ed':'cc-me','Philosophy / Ideas':'cc-ph' }[pub.category] || 'cc-pr';
+    const ca = pub.criticalAnalysis || {};
+    const submitInfo = lookupSubmit(pub.name);
+    const amendsHtml = (pub.amendments || []).map(a => `<li>${esc(a)}</li>`).join('');
+    const strHtml = (ca.strengths || []).map(s => `<li class="str">${esc(s)}</li>`).join('');
+    const conHtml = (ca.concerns || []).map(c => `<li class="con">${esc(c)}</li>`).join('');
+    const comp = ca.competitiveness || '';
+
+    const ci = pub.careerImpact || 0;
+    const ciColor = ci >= 8 ? '#1a8a44' : ci >= 5 ? '#b35a00' : '#6e6e73';
+    const openCall = pub.openCall || '';
+
+    const card = document.createElement('div');
+    card.className = 'pub';
+    card.innerHTML = `
+        <div class="pub-head">
+            <div class="score-ring">
+                <svg width="64" height="64" viewBox="0 0 64 64">
+                    <circle cx="32" cy="32" r="${r}" fill="none" stroke="#f5f5f7" stroke-width="4"/>
+                    <circle class="score-arc" cx="32" cy="32" r="${r}" fill="none"
+                        stroke="${arcColor}" stroke-width="4" stroke-linecap="round"
+                        stroke-dasharray="0 ${circ}" data-dash="${dash}"
+                        style="transform:rotate(-90deg);transform-origin:center;transition:stroke-dasharray 1s cubic-bezier(0.22,1,0.36,1)"/>
+                </svg>
+                <div class="score-n ${tier}">${s}</div>
+            </div>
+            <div class="pub-meta">
+                <div class="pub-name">${esc(pub.name)}</div>
+                <div class="pub-top-row">
+                    <span class="cat-chip ${catCls}">${esc(pub.category)}</span>
+                    <span class="fit-badge ${tier}">${fitLabel}</span>
+                    ${comp ? `<span class="fit-badge" style="background:var(--bg);color:var(--ink3)">${esc(comp)} Competition</span>` : ''}
+                    ${ci ? `<span class="fit-badge" style="background:rgba(0,0,0,.04);color:${ciColor}">Career Impact: ${ci}/10</span>` : ''}
+                </div>
+                ${pub.careerReason ? `<div style="font-size:12px;color:var(--ink3);margin-top:5px;line-height:1.4">${esc(pub.careerReason)}</div>` : ''}
+            </div>
+        </div>
+
+        <!-- FIT & AMENDMENTS -->
+        <div class="pub-section" style="padding:0 22px 16px;border-top:1px solid var(--bd)">
+            <div class="amend-t" style="margin-top:14px">Why it fits</div>
+            <div class="fit-reason" style="margin-top:6px">${esc(pub.fitReason)}</div>
+            <div class="amend-box" style="margin-top:10px">
+                <div class="amend-t">Amendments needed</div>
+                <ul class="amend-list">${amendsHtml}</ul>
+            </div>
+            <div class="time-row">⏱ Est. time to adapt: <strong>${esc(pub.estimatedTimeToAdapt || '—')}</strong></div>
+        </div>
+
+        <!-- CRITICAL ANALYSIS -->
+        ${(strHtml || conHtml || ca.verdict) ? `<div class="pub-section" style="padding:0 22px 16px;border-top:1px solid var(--bd)">
+            <div class="amend-t" style="margin-top:14px;margin-bottom:10px">Critical Analysis</div>
+            <div class="ca-grid">
+                ${strHtml ? `<div class="ca-section"><div class="ca-t green">What works in your favour</div><ul class="ca-list">${strHtml}</ul></div>` : ''}
+                ${conHtml ? `<div class="ca-section"><div class="ca-t amber">What could cause rejection</div><ul class="ca-list">${conHtml}</ul></div>` : ''}
+                ${ca.verdict ? `<div class="verdict-box"><div class="verdict-lbl">Publishability Verdict</div><div class="verdict-txt">${esc(ca.verdict)}</div>${comp ? `<div class="comp-row"><span class="comp-lbl">Competition level:</span><span class="comp-badge ${comp}">${esc(comp)}</span></div>` : ''}</div>` : ''}
+            </div>
+        </div>` : ''}
+
+        <!-- OPEN CALLS -->
+        ${openCall ? `<div class="pub-section" style="padding:0 22px 14px;border-top:1px solid var(--bd)">
+            <div class="amend-t" style="margin-top:14px;color:#1a8a44">Open Call / CFP</div>
+            <div style="background:rgba(26,138,68,.07);border-radius:var(--r-sm);padding:11px 14px;font-size:13px;color:var(--ink2);line-height:1.6;margin-top:8px">${esc(openCall)}</div>
+            <div style="font-size:11px;color:var(--ink4);margin-top:5px">Based on training data — verify directly with the publication.</div>
+        </div>` : ''}
+
+        <!-- HOW TO SUBMIT -->
+        <div class="pub-section" style="padding:0 22px 16px;border-top:1px solid var(--bd)">
+            <div class="amend-t" style="margin-top:14px;margin-bottom:10px">How to Submit</div>
+            ${submitInfo
+                ? `<a class="submit-link" href="${esc(submitInfo.url)}" target="_blank" rel="noopener">
+                        <div class="submit-link-ico">🔗</div>
+                        <div class="submit-link-info">
+                            <div class="submit-link-title">Submission Portal</div>
+                            <div class="submit-link-sub">${esc(submitInfo.url)}</div>
+                        </div>
+                        <div class="submit-link-arr">→</div>
+                    </a>
+                    <div class="submit-note">
+                        <div class="submit-note-t">Submission Notes</div>
+                        ${esc(submitInfo.note)}
+                    </div>`
+                : `<div class="submit-note"><div class="submit-note-t">How to find the submission route</div>Search "${esc(pub.name)} submission guidelines" or visit their official website. Many journals use ScholarOne or Editorial Manager. Think tanks typically prefer a direct email pitch to the relevant programme team before a full submission.</div>`
+            }
+        </div>
+
+        <!-- ACTIONS -->
+        <div style="padding:14px 22px 18px;border-top:1px solid var(--bd)">
+            <div class="card-actions">
+                <button class="rw-trigger btn-action" style="flex:2" data-pub="${esc(pub.name)}" data-cat="${esc(pub.category)}" data-amendments="${esc((pub.amendments || []).join('|'))}">
+                    ✦ Rewrite for this venue
+                </button>
+                ${s < 90 ? `<button class="btn-action gold make90-btn" data-pub="${esc(pub.name)}" data-score="${s}" data-reason="${esc(pub.fitReason)}" data-amendments="${esc((pub.amendments || []).join('|'))}">⬆ Make it a 90</button>` : ''}
+            </div>
+            <div class="card-actions" style="margin-top:8px">
+                <button class="btn-action pitch-btn" data-pub="${esc(pub.name)}" data-cat="${esc(pub.category)}" data-reason="${esc(pub.fitReason)}">
+                    ✉ Generate Pitch Email
+                </button>
+                <button class="btn-action green track-btn" data-pub="${esc(pub.name)}" data-score="${s}" data-cat="${esc(pub.category)}">
+                    📌 Track Submission
+                </button>
+            </div>
+        </div>`;
+
+    // Rewrite trigger
+    card.querySelector('.rw-trigger').addEventListener('click', async function() {
+        await openRewrite(this.dataset.pub, this.dataset.cat, this.dataset.amendments.split('|'));
+    });
+
+    // Make it a 90
+    const m90 = card.querySelector('.make90-btn');
+    if (m90) m90.addEventListener('click', async function() {
+        const pubName = this.dataset.pub, pubScore = this.dataset.score;
+        const pubReason = this.dataset.reason, pubAmendments = this.dataset.amendments;
+        await openResult(
+            `How to reach 90+ for ${pubName}`,
+            `Score: ${pubScore}/100`,
+            async () => {
+                const parsed = await callClaude(
+                    `You are a publication strategist. A writer's piece scores ${pubScore}/100 for fit with "${pubName}". Identify the SINGLE highest-impact change that would most improve the score toward 90+. Be extremely specific — not "improve the tone" but exactly what to change, where, and what to replace it with.\n\nReturn ONLY valid JSON: {"change":"2-3 sentence description of the exact change","rationale":"1-2 sentences on why this moves the needle most","example":"A concrete before/after example if helpful (or empty string)"}`,
+                    `Piece fit reason: ${pubReason}\n\nAmendments already identified: ${pubAmendments.replace(/\|/g,'; ')}\n\nOriginal piece:\n\n${originalText.slice(0,18000)}`
+                );
+                // Save context for workshop
+                lastMake90 = { pubName, pubScore, change: parsed.change || '', rationale: parsed.rationale || '', example: parsed.example || '' };
+                let html = `<div class="res-box"><div class="res-box-t">The change to make</div><div class="res-box-body">${esc(parsed.change)}</div></div>`;
+                if (parsed.rationale) html += `<div class="res-box"><div class="res-box-t">Why this matters most</div><div class="res-box-body">${esc(parsed.rationale)}</div></div>`;
+                if (parsed.example)   html += `<div class="res-box"><div class="res-box-t">How it looks in practice</div><div class="res-box-body" style="font-style:italic">${esc(parsed.example)}</div></div>`;
+                return { html, copyText: `${parsed.change}\n\n${parsed.rationale}\n\n${parsed.example}`, footer: '' };
+            },
+            true // isMake90
+        );
+    });
+
+    // Pitch email
+    const pitchBtn = card.querySelector('.pitch-btn');
+    if (pitchBtn) pitchBtn.addEventListener('click', async function() {
+        const pn = this.dataset.pub, pc = this.dataset.cat, pr = this.dataset.reason;
+        await openResult(
+            `Pitch Email — ${pn}`,
+            `Ready to copy and personalise`,
+            async () => {
+                const profile = loadProfile();
+                const parsed = await callClaude(
+                    `You are drafting a professional pitch email for publication submission.\n\nAUTHOR: ${profile.name}\nROLE: ${profile.title}\nORGANISATION: ${profile.org}\nCREDENTIALS: ${profile.credentials}\n\nDraft a compelling pitch email (180–260 words) to the editor of "${pn}" (${pc}).\n- Open with a specific hook tied to what this publication covers\n- State the piece's type and approximate word count\n- Summarise the core argument in 2 sentences\n- Explain fit for THIS publication's readership specifically\n- Mention 1–2 of the author's most relevant credentials\n- Close with a professional call to action\n\nSTYLE: No em dashes. Warm, direct, human tone. No corporate filler. Write as a confident person, not a template.\n\nReturn ONLY valid JSON: {"subject":"Proposed subject line","email":"Full email body with \\n\\n for paragraph breaks"}`,
+                    `Why this piece fits ${pn}: ${pr}\n\nOriginal piece excerpt:\n\n${originalText.slice(0,8000)}`
+                );
+                const emailTxt = parsed.email || '';
+                const html = `<div class="email-subject"><span>Subject:</span>${esc(parsed.subject)}</div><div class="rw-text-area" style="font-family:inherit">${esc(emailTxt)}</div>`;
+                return { html, copyText: `Subject: ${parsed.subject}\n\n${emailTxt}`, footer: 'Personalise before sending' };
+            }
+        );
+    });
+
+    // Track submission
+    const trackBtn2 = card.querySelector('.track-btn');
+    if (trackBtn2) trackBtn2.addEventListener('click', function() {
+        quickAddTrack(this.dataset.pub, parseInt(this.dataset.score), this.dataset.cat);
+    });
+
+    return card;
+}
+
+// ── Rewrite ────────────────────────────────────────
+async function openRewrite(pubName, pubCat, amendments) {
+    $('rwTitle').textContent = `Rewritten for ${pubName}`;
+    $('rwSub').textContent = `Your voice: ${activeVoice}`;
+    $('rwBody').innerHTML = `<div class="rw-loading"><div class="rw-spin"></div><div class="rw-spin-h">Rewriting your piece…</div><div class="rw-spin-p">Adapting tone and structure for ${pubName}</div></div>`;
+    $('rwWc').textContent = '';
+    $('copyBtn').style.display = 'none';
+    $('rwBackdrop').classList.add('open');
+    rewrittenText = '';
+
+    try {
+        const system = rewriteSystem(activeVoice, pubName, pubCat, amendments);
+        const parsed = await callClaude(system, `Original piece to rewrite:\n\n${originalText.slice(0, 20000)}`);
+
+        rewrittenText = parsed.rewrittenPiece || '';
+        const changes = (parsed.keyChanges || []).map(c => `<li>${esc(c)}</li>`).join('');
+        $('rwBody').innerHTML = `
+            <div class="rw-text-area">${esc(rewrittenText)}</div>
+            ${changes ? `<div class="rw-changes"><div class="rw-changes-title">Key changes made</div><ul class="rw-changes-list">${changes}</ul></div>` : ''}`;
+        $('rwWc').textContent = `${(parsed.wordCount || rewrittenText.trim().split(/\s+/).length).toLocaleString()} words`;
+        $('copyBtn').style.display = 'flex';
+    } catch(err) {
+        let msg = err.message || 'Unknown error';
+        if (err.message === 'NO_KEY') { $('rwBackdrop').classList.remove('open'); $('keyBackdrop').classList.add('open'); return; }
+        $('rwBody').innerHTML = `<div style="padding:32px;text-align:center;color:var(--red)">Error: ${esc(msg)}</div>`;
+    }
+}
+
+// ══════════════════════════════════════════════════
+// PROFILE
+// ══════════════════════════════════════════════════
+const LS_PROFILE = 'pubcompass_profile';
+const DEFAULT_PROFILE = {
+    name: 'Tamsin Deasey-Weinstein',
+    title: 'AI and Intelligence Lead',
+    org: 'Cayman Islands Government (Office of the Premier)',
+    credentials: 'IAPP AIGP | MIT AI & Machine Learning | Oxford Saïd Executive Diploma in AI for Business | PFHEA | Co-chair, National AI Education Steering Group',
+    email: ''
+};
+function loadProfile() {
+    try { return JSON.parse(localStorage.getItem(LS_PROFILE)) || DEFAULT_PROFILE; }
+    catch { return DEFAULT_PROFILE; }
+}
+function saveProfile() {
+    const p = { name:$('pfName').value.trim()||DEFAULT_PROFILE.name, title:$('pfTitle').value.trim()||DEFAULT_PROFILE.title, org:$('pfOrg').value.trim()||DEFAULT_PROFILE.org, credentials:$('pfCreds').value.trim()||DEFAULT_PROFILE.credentials, email:$('pfEmail').value.trim() };
+    localStorage.setItem(LS_PROFILE, JSON.stringify(p));
+}
+function populateProfileForm() {
+    const p = loadProfile();
+    $('pfName').value = p.name; $('pfTitle').value = p.title;
+    $('pfOrg').value = p.org; $('pfCreds').value = p.credentials; $('pfEmail').value = p.email||'';
+}
+$('profileBtn').addEventListener('click', () => { populateProfileForm(); $('profileBackdrop').classList.add('open'); });
+$('closeProfile').addEventListener('click', () => $('profileBackdrop').classList.remove('open'));
+$('profileBackdrop').addEventListener('click', e => { if(e.target===$('profileBackdrop')) $('profileBackdrop').classList.remove('open'); });
+$('saveProfile').addEventListener('click', () => { saveProfile(); $('profileBackdrop').classList.remove('open'); showKeyToast(); });
+
+// ══════════════════════════════════════════════════
+// SHARED RESULT MODAL (Make90 + Pitch Email)
+// ══════════════════════════════════════════════════
+let resultCopyText = '';
+let lastMake90 = null;
+$('resClose').addEventListener('click', () => $('resBackdrop').classList.remove('open'));
+$('resBackdrop').addEventListener('click', e => { if(e.target===$('resBackdrop')) $('resBackdrop').classList.remove('open'); });
+$('resCopyBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(resultCopyText).then(() => {
+        $('resCopyBtn').textContent = '✓ Copied!'; $('resCopyBtn').classList.add('copied');
+        setTimeout(() => { $('resCopyBtn').textContent = 'Copy to Clipboard'; $('resCopyBtn').classList.remove('copied'); }, 2000);
+    });
+});
+
+async function openResult(title, sub, fetchFn, isMake90 = false) {
+    $('resTitle').textContent = title; $('resSub2').textContent = sub;
+    $('resBody').innerHTML = `<div class="rw-loading"><div class="rw-spin"></div><div class="rw-spin-h">Working…</div></div>`;
+    $('resFootNote').textContent = ''; $('resCopyBtn').style.display = 'none';
+    $('wsFromResBtn').style.display = 'none';
+    $('resBackdrop').classList.add('open'); resultCopyText = '';
+    try {
+        const { html, copyText, footer } = await fetchFn();
+        $('resBody').innerHTML = html; resultCopyText = copyText;
+        $('resFootNote').textContent = footer; $('resCopyBtn').style.display = 'flex';
+        if (isMake90) $('wsFromResBtn').style.display = 'flex';
+    } catch(err) {
+        if (err.message === 'NO_KEY') { $('resBackdrop').classList.remove('open'); $('keyBackdrop').classList.add('open'); return; }
+        $('resBody').innerHTML = `<div style="padding:32px;text-align:center;color:var(--red)">${esc(err.message)}</div>`;
+    }
+}
+
+// ══════════════════════════════════════════════════
+// WORKSHOP (reach 90 iterative editor)
+// ══════════════════════════════════════════════════
+let wsHistory = [];
+let wsWorkingText = '';
+
+function updateWsWc() {
+    const wc = $('wsDraft').value.trim().split(/\s+/).filter(Boolean).length;
+    $('wsWc').textContent = `${wc.toLocaleString()} words`;
+}
+
+function appendWsMsg(type, text) {
+    const div = document.createElement('div');
+    div.className = `ws-msg ws-msg-${type}`;
+    div.textContent = text;
+    $('wsChat').appendChild(div);
+    $('wsChat').scrollTop = $('wsChat').scrollHeight;
+}
+
+function appendWsUpdated() {
+    const div = document.createElement('div');
+    div.className = 'ws-msg ws-msg-updated';
+    div.innerHTML = '<span>✓</span> Draft updated';
+    $('wsChat').appendChild(div);
+    $('wsChat').scrollTop = $('wsChat').scrollHeight;
+}
+
+function openWorkshop() {
+    if (!lastMake90) return;
+    const { pubName, pubScore, change, rationale, example } = lastMake90;
+    wsHistory = [];
+    wsWorkingText = originalText;
+
+    $('wsTitle').textContent = `Workshop — Reaching 90 for ${pubName}`;
+    $('wsSub').textContent = `Currently scoring ${pubScore}/100 · iterate until it lands`;
+    $('wsGoalText').textContent = change;
+    $('wsDraft').value = wsWorkingText;
+    updateWsWc();
+
+    $('wsChat').innerHTML = '';
+    appendWsMsg('system', `I have your piece and the feedback in context. Ask me to apply any change — I'll rewrite your draft each time. Use "Re-score fit" to check where you've landed.`);
+
+    $('wsStatus').textContent = '';
+    $('resBackdrop').classList.remove('open');
+    $('wsBackdrop').classList.add('open');
+}
+
+$('wsFromResBtn').addEventListener('click', openWorkshop);
+$('wsClose').addEventListener('click', () => $('wsBackdrop').classList.remove('open'));
+$('wsBackdrop').addEventListener('click', e => { if (e.target === $('wsBackdrop')) $('wsBackdrop').classList.remove('open'); });
+$('wsDraft').addEventListener('input', updateWsWc);
+
+$('wsCopyBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText($('wsDraft').value).then(() => {
+        $('wsCopyBtn').textContent = '✓ Copied!'; $('wsCopyBtn').classList.add('copied');
+        setTimeout(() => { $('wsCopyBtn').textContent = 'Copy Draft'; $('wsCopyBtn').classList.remove('copied'); }, 2000);
+    });
+});
+
+async function wsSendMessage() {
+    const inp = $('wsInput').value.trim();
+    if (!inp || $('wsSend').disabled) return;
+    $('wsInput').value = '';
+    appendWsMsg('user', inp);
+    wsHistory.push({ role: 'user', content: inp });
+
+    $('wsSend').disabled = true;
+    $('wsRescore').disabled = true;
+    $('wsStatus').innerHTML = `<span class="ws-spinner"></span>Claude is working…`;
+
+    const { pubName, pubScore, change, rationale, example } = lastMake90;
+    const histCtx = wsHistory.slice(-8).map(m => `${m.role === 'user' ? 'User' : 'Claude'}: ${m.content}`).join('\n');
+
+    const system = `You are a writing coach helping improve a piece toward a 90+ fit score for "${pubName}" (currently ${pubScore}/100).
+
+The key change identified:
+${change}
+
+Why it matters: ${rationale}
+${example ? `Example: ${example}` : ''}
+
+STYLE RULES (apply to every revision):
+- Never use em dashes (—). Use commas, colons, or restructure instead.
+- Write in a warm, human, direct voice. No corporate or AI-sounding language.
+- Avoid filler phrases: "it is worth noting", "in terms of", "it should be said".
+- Vary sentence length naturally. Short sentences land. Longer ones build.
+
+When asked to make edits, apply them to the full working draft and return JSON:
+{"revisedText":"the complete revised piece","explanation":"1-2 sentences on what you changed and why","didEdit":true}
+
+If the user asks a question without requesting edits, return JSON:
+{"revisedText":"","explanation":"your answer","didEdit":false}
+
+Always preserve the author's voice. Only change what's asked.`;
+
+    const userMsg = `${histCtx ? `Conversation so far:\n${histCtx}\n\n` : ''}Current working draft:\n\n${wsWorkingText.slice(0, 20000)}\n\nUser: ${inp}`;
+
+    try {
+        const parsed = await callClaude(system, userMsg);
+        if (parsed.didEdit && parsed.revisedText) {
+            wsWorkingText = parsed.revisedText;
+            $('wsDraft').value = wsWorkingText;
+            updateWsWc();
+            appendWsUpdated();
+        }
+        if (parsed.explanation) {
+            appendWsMsg('assistant', parsed.explanation);
+            wsHistory.push({ role: 'assistant', content: parsed.explanation });
+        }
+    } catch (err) {
+        if (err.message === 'NO_KEY') { $('wsBackdrop').classList.remove('open'); $('keyBackdrop').classList.add('open'); return; }
+        appendWsMsg('assistant', `Error: ${err.message}`);
+    }
+
+    $('wsSend').disabled = false;
+    $('wsRescore').disabled = false;
+    $('wsStatus').textContent = '';
+}
+
+$('wsSend').addEventListener('click', wsSendMessage);
+$('wsInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) wsSendMessage(); });
+
+$('wsRescore').addEventListener('click', async () => {
+    if (!lastMake90 || $('wsRescore').disabled) return;
+    const { pubName } = lastMake90;
+    $('wsSend').disabled = true;
+    $('wsRescore').disabled = true;
+    $('wsStatus').innerHTML = `<span class="ws-spinner"></span>Scoring…`;
+
+    try {
+        const parsed = await callClaude(
+            `You are scoring a piece for fit with "${pubName}". Return ONLY valid JSON: {"score":integer 0-100,"verdict":"1 sentence on current fit","nextStep":"the single most important remaining change"}`,
+            `Rate this revised piece for fit with "${pubName}":\n\n${wsWorkingText.slice(0, 20000)}`
+        );
+        const tier = parsed.score >= 90 ? '#1a8a44' : parsed.score >= 70 ? '#b35a00' : '#c0221a';
+        const div = document.createElement('div');
+        div.className = 'ws-msg ws-msg-assistant';
+        div.innerHTML = `<strong style="color:${tier};font-size:16px">${parsed.score}/100</strong><br>${esc(parsed.verdict)}${parsed.score < 90 && parsed.nextStep ? `<br><span style="font-size:12px;color:var(--ink3);margin-top:4px;display:block">Next: ${esc(parsed.nextStep)}</span>` : ''}`;
+        $('wsChat').appendChild(div);
+        $('wsChat').scrollTop = $('wsChat').scrollHeight;
+        if (parsed.score >= 90) {
+            appendWsMsg('system', '🎉 You\'ve hit 90+! Copy your draft and submit.');
+        }
+    } catch (err) {
+        appendWsMsg('assistant', `Could not score: ${err.message}`);
+    }
+
+    $('wsSend').disabled = false;
+    $('wsRescore').disabled = false;
+    $('wsStatus').textContent = '';
+});
+
+// ══════════════════════════════════════════════════
+// WRITING HISTORY
+// ══════════════════════════════════════════════════
+const LS_HIST = 'pubcompass_history';
+function loadHistory() { try { return JSON.parse(localStorage.getItem(LS_HIST)) || []; } catch { return []; } }
+function saveToHistory(data, text) {
+    const h = loadHistory();
+    const entry = {
+        id: Date.now(),
+        date: new Date().toISOString(),
+        preview: text.trim().slice(0, 160),
+        writingType: data.writingType || 'Unknown',
+        wordCount: data.estimatedWordCount || 0,
+        themes: (data.themes || []).slice(0, 3),
+        topVenue: data.recommendations?.[0]?.name || '',
+        topScore: data.recommendations?.[0]?.fitScore || 0,
+        fullData: data,
+        originalText: text.slice(0, 30000)
+    };
+    h.unshift(entry);
+    if (h.length > 30) h.splice(30);
+    try { localStorage.setItem(LS_HIST, JSON.stringify(h)); } catch {}
+}
+
+$('histBtn').addEventListener('click', () => { renderHistory(); $('histBackdrop').classList.add('open'); });
+$('histClose').addEventListener('click', () => $('histBackdrop').classList.remove('open'));
+$('histBackdrop').addEventListener('click', e => { if(e.target===$('histBackdrop')) $('histBackdrop').classList.remove('open'); });
+$('clearHistBtn').addEventListener('click', () => {
+    if (!confirm('Clear all writing history?')) return;
+    localStorage.removeItem(LS_HIST); renderHistory();
+});
+
+function renderHistory() {
+    const h = loadHistory();
+    const body = $('histBody');
+    if (!h.length) { body.innerHTML = `<div class="pm-empty"><div class="pm-empty-ico">📋</div>No history yet. Each time you run an analysis it's saved here automatically.</div>`; return; }
+    body.innerHTML = h.map(e => {
+        const d = new Date(e.date);
+        const dateStr = d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+        const tier = e.topScore >= 75 ? 'hi' : e.topScore >= 55 ? 'mid' : 'lo';
+        return `<div class="hist-card" data-id="${e.id}">
+            <div class="hist-date">${dateStr}</div>
+            <div class="hist-info">
+                <div class="hist-type">${esc(e.writingType)}</div>
+                <div class="hist-preview">${esc(e.preview)}…</div>
+                <div class="hist-meta">
+                    ${e.themes.map(t=>`<span class="hist-tag">${esc(t)}</span>`).join('')}
+                    ${e.wordCount ? `<span class="hist-tag">${e.wordCount.toLocaleString()} words</span>` : ''}
+                    ${e.topVenue ? `<span class="hist-tag">Top: ${esc(e.topVenue)}</span>` : ''}
+                </div>
+            </div>
+            ${e.topScore ? `<div class="hist-score ${tier}">${e.topScore}</div>` : ''}
+            <button class="hist-rm" data-id="${e.id}" title="Delete">🗑</button>
+        </div>`;
+    }).join('');
+
+    body.querySelectorAll('.hist-card').forEach(card => {
+        card.addEventListener('click', e => {
+            if (e.target.classList.contains('hist-rm')) return;
+            const entry = h.find(x => x.id === parseInt(card.dataset.id));
+            if (!entry) return;
+            originalText = entry.originalText || '';
+            $('histBackdrop').classList.remove('open');
+            clearResults();
+            $('emptyEl').style.display = 'none';
+            render(entry.fullData);
+        });
+    });
+    body.querySelectorAll('.hist-rm').forEach(btn => {
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const remaining = loadHistory().filter(x => x.id !== parseInt(btn.dataset.id));
+            try { localStorage.setItem(LS_HIST, JSON.stringify(remaining)); } catch {}
+            renderHistory();
+        });
+    });
+}
+
+// ══════════════════════════════════════════════════
+// SUBMISSION TRACKER
+// ══════════════════════════════════════════════════
+const LS_TRACK = 'pubcompass_tracker';
+const STATUSES = ['Submitted','Under Review','Accepted','Rejected','Withdrawn'];
+function loadTracker() { try { return JSON.parse(localStorage.getItem(LS_TRACK)) || []; } catch { return []; } }
+function saveTracker(entries) { try { localStorage.setItem(LS_TRACK, JSON.stringify(entries)); } catch {} }
+
+$('trackBtn').addEventListener('click', () => { renderTracker(); $('trackBackdrop').classList.add('open'); });
+$('trackClose').addEventListener('click', () => $('trackBackdrop').classList.remove('open'));
+$('trackBackdrop').addEventListener('click', e => { if(e.target===$('trackBackdrop')) $('trackBackdrop').classList.remove('open'); });
+
+$('addTrackBtn').addEventListener('click', () => {
+    const f = document.getElementById('addForm');
+    if (f) f.classList.toggle('on');
+});
+
+function quickAddTrack(venue, score, category) {
+    const entry = { id:Date.now(), venue, score, category, pieceTitle:'', dateSubmitted:new Date().toISOString().split('T')[0], status:'Submitted', notes:'' };
+    const entries = loadTracker();
+    entries.unshift(entry);
+    saveTracker(entries);
+    renderTracker();
+    $('trackBackdrop').classList.add('open');
+    showToast(`📌 Added ${venue} to tracker`);
+}
+
+function renderTracker() {
+    const entries = loadTracker();
+    const body = $('trackBody');
+    const addFormHtml = `
+        <div class="add-form" id="addForm">
+            <div class="add-form-grid">
+                <div class="form-field-wrap"><label>Piece Title</label><input id="newTitle" placeholder="e.g. The Sophistication-Scale Paradox"></div>
+                <div class="form-field-wrap"><label>Publication</label><input id="newVenue" placeholder="e.g. AI & Society"></div>
+                <div class="form-field-wrap"><label>Date Submitted</label><input id="newDate" type="date" value="${new Date().toISOString().split('T')[0]}"></div>
+                <div class="form-field-wrap"><label>Status</label><select id="newStatus">${STATUSES.map(s=>`<option>${s}</option>`).join('')}</select></div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-outline" id="cancelAdd" style="font-size:13px;padding:7px 14px">Cancel</button>
+                <button class="btn-blue" id="confirmAdd" style="font-size:13px;padding:7px 14px">Add Entry</button>
+            </div>
+        </div>`;
+
+    if (!entries.length) {
+        body.innerHTML = addFormHtml + `<div class="pm-empty"><div class="pm-empty-ico">📌</div>No submissions tracked yet. Click a publication card's "Track Submission" button or add one manually above.</div>`;
+    } else {
+        body.innerHTML = addFormHtml + `
+            <table class="track-table">
+                <thead><tr><th>Piece</th><th>Publication</th><th>Date</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+                <tbody>
+                    ${entries.map(e => `
+                        <tr data-id="${e.id}">
+                            <td><input class="track-notes" value="${esc(e.pieceTitle)}" placeholder="Add title…" data-field="pieceTitle" style="min-height:auto;padding:4px 6px"></td>
+                            <td style="font-weight:500">${esc(e.venue)}</td>
+                            <td style="white-space:nowrap;color:var(--ink3)">${e.dateSubmitted||''}</td>
+                            <td><select class="status-sel ${e.status.replace(' ','_')}" data-field="status">${STATUSES.map(s=>`<option${s===e.status?' selected':''}>${s}</option>`).join('')}</select></td>
+                            <td><textarea class="track-notes" data-field="notes" rows="1" placeholder="Notes…">${esc(e.notes||'')}</textarea></td>
+                            <td><button class="track-del" title="Delete">🗑</button></td>
+                        </tr>`).join('')}
+                </tbody>
+            </table>`;
+    }
+
+    // Wire add form
+    const af = document.getElementById('addForm');
+    document.getElementById('cancelAdd')?.addEventListener('click', () => af.classList.remove('on'));
+    document.getElementById('confirmAdd')?.addEventListener('click', () => {
+        const venue = document.getElementById('newVenue').value.trim();
+        if (!venue) return;
+        const entry = { id:Date.now(), pieceTitle:document.getElementById('newTitle').value.trim(), venue, dateSubmitted:document.getElementById('newDate').value, status:document.getElementById('newStatus').value, notes:'' };
+        const all = loadTracker(); all.unshift(entry); saveTracker(all); renderTracker();
+    });
+
+    // Wire inline edits
+    body.querySelectorAll('[data-field]').forEach(el => {
+        el.addEventListener('change', () => {
+            const row = el.closest('tr'); if (!row) return;
+            const id = parseInt(row.dataset.id);
+            const all = loadTracker();
+            const entry = all.find(x => x.id === id); if (!entry) return;
+            entry[el.dataset.field] = el.value;
+            saveTracker(all);
+            if (el.tagName === 'SELECT') { el.className = `status-sel ${el.value.replace(' ','_')}`; }
+        });
+    });
+
+    // Wire deletes
+    body.querySelectorAll('.track-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = parseInt(btn.closest('tr').dataset.id);
+            saveTracker(loadTracker().filter(x => x.id !== id));
+            renderTracker();
+        });
+    });
+}
+
+function showToast(msg) {
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1d1d1f;color:#fff;font-size:13px;font-weight:500;padding:9px 18px;border-radius:980px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap';
+    t.textContent = msg; document.body.appendChild(t);
+    requestAnimationFrame(() => { t.style.opacity = '1'; });
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 2200);
+}
+
+// ── Helpers ────────────────────────────────────────
+function esc(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function clearResults() {
+    $('cardsEl').innerHTML = '';
+    $('sumRow').classList.remove('on');
+    $('resHdr').classList.remove('on');
+}
+
+loadKey();
+
+// ── PWA: Service Worker + Install Prompt ────────────
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+let _deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    _deferredInstall = e;
+    const btn = $('installBtn');
+    if (btn) btn.style.display = 'flex';
+});
+$('installBtn').addEventListener('click', async () => {
+    if (!_deferredInstall) return;
+    _deferredInstall.prompt();
+    const { outcome } = await _deferredInstall.userChoice;
+    if (outcome === 'accepted') {
+        $('installBtn').style.display = 'none';
+        showToast('Publication Compass installed to your desktop ✓');
+    }
+    _deferredInstall = null;
+});
+window.addEventListener('appinstalled', () => {
+    $('installBtn').style.display = 'none';
+    _deferredInstall = null;
+});
+</script>
+</body>
+</html>

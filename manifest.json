@@ -1,0 +1,27 @@
+{
+  "name": "Publication Compass",
+  "short_name": "Pub Compass",
+  "description": "Writing placement intelligence — find the right publication for your work",
+  "start_url": "/publication-compass.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f5f7",
+  "theme_color": "#1d1d1f",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": ["productivity", "education"],
+  "lang": "en-GB"
+}
